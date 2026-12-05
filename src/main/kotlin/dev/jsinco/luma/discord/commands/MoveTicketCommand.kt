@@ -5,8 +5,8 @@ import dev.jsinco.discord.framework.commands.CommandManager
 import dev.jsinco.discord.framework.commands.CommandModule
 import dev.jsinco.discord.framework.commands.DiscordCommand
 import dev.jsinco.discord.framework.util.Module
-import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.Guild
+import net.dv8tion.jda.api.entities.Member
 import net.dv8tion.jda.api.entities.channel.concrete.Category
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent
@@ -20,7 +20,6 @@ import net.dv8tion.jda.api.interactions.commands.build.OptionData
 @DiscordCommand(
     name = "move",
     description = "Move this ticket to a different category.",
-    permission = Permission.MESSAGE_MANAGE,
     guildOnly = true
 )
 class MoveTicketCommand : Module {
@@ -31,6 +30,12 @@ class MoveTicketCommand : Module {
         private const val DEFAULT_KEY = "default"
         private val WHITESPACE = Regex("\\s+")
         private val INVALID_COMMAND_CHARS = Regex("[^\\p{L}\\p{N}_-]")
+        private const val NO_PERMISSION = "You don't have permission to use this command."
+
+        private val ALLOWED_ROLE_IDS = setOf("1188319828889587772", "1462161347868495895")
+
+        fun canMove(member: Member?): Boolean =
+            member != null && member.roles.any { it.id in ALLOWED_ROLE_IDS }
 
         val isTicketChannel = { channelName: String ->
             channelName.startsWith("ticket-")
@@ -83,6 +88,10 @@ class MoveTicketCommand : Module {
         }
 
         fun moveTicket(event: SlashCommandInteractionEvent, name: String) {
+            if (!canMove(event.member)) {
+                event.reply(NO_PERMISSION).setEphemeral(true).queue()
+                return
+            }
             val channel = event.channel as? TextChannel ?: run {
                 event.reply("This command can only be used in a ticket channel.").setEphemeral(true).queue()
                 return
@@ -138,7 +147,7 @@ class MoveTicketCommand : Module {
         val parts = event.message.contentRaw.trim().split(WHITESPACE, limit = 2)
         if (!parts[0].equals(PREFIX_COMMAND, ignoreCase = true)) return
         val member = event.member ?: return
-        if (!member.hasPermission(Permission.MESSAGE_MANAGE)) return
+        if (!canMove(member)) return
 
         val reply = { text: String -> event.message.reply(text).mentionRepliedUser(false).queue() }
         val channel = event.channel as? TextChannel ?: return reply("This command can only be used in a ticket channel.")
@@ -155,7 +164,6 @@ class MoveTicketCommand : Module {
         private val info = DiscordCommand(
             name = alias,
             description = "Move this ticket to the ${category.replaceFirstChar { it.uppercase() }} category.".take(100),
-            permission = Permission.MESSAGE_MANAGE,
             guildOnly = true
         )
 
