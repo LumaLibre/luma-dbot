@@ -16,7 +16,7 @@ import net.dv8tion.jda.api.interactions.commands.build.OptionData
 @DiscordCommand(
     name = "suggest",
     description = "Make a new suggestion",
-    permission = Permission.MESSAGE_SEND,
+    permission = Permission.ADMINISTRATOR,
     guildOnly = true
 )
 class SuggestionsModule : Module {
@@ -45,6 +45,7 @@ class SuggestionsModule : Module {
 
     @SubscribeEvent
     fun onMessageReceived(event: MessageReceivedEvent) {
+        if (event.message.author.isBot || event.member?.hasPermission(Permission.ADMINISTRATOR) == false) return
         val contentRaw = event.message.contentRaw
 
         if (contentRaw.startsWith(COMMAND_PREFIX))  {
