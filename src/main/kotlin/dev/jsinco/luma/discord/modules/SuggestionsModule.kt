@@ -112,6 +112,9 @@ class SuggestionsModule : Module {
                 if (embed == null || record?.authorId != event.user.id) {
                     return@withSuggestion "Only the author can close this suggestion."
                 }
+                if (record.controlsId != event.messageId) {
+                    return@withSuggestion "These controls are outdated."
+                }
                 if (record.hasReview(embed)) {
                     return@withSuggestion "Reviewed suggestions cannot be closed."
                 }
@@ -123,7 +126,6 @@ class SuggestionsModule : Module {
                     .setColor(0x747F8D).build()
                 val controls = event.message
                 val original = MessageEditBuilder.fromMessage(controls).build()
-                suggestionStore.update(parent.id) { it.copy(controlsId = controls.id) }
                 parent.editMessageEmbeds(closed).complete()
                 try {
                     controls.editMessageEmbeds(notice).setComponents(SuggestionForms.reopenButton()).complete()
@@ -152,7 +154,7 @@ class SuggestionsModule : Module {
                     }
                 }
                 record.authorId != event.user.id -> event.deny("Only the author can edit this suggestion.")
-                else -> event.replyModal(SuggestionForms.edit(thread.id, embed.suggestionTitle(), embed.description.orEmpty())).queue()
+                else -> event.replyModal(SuggestionForms.edit(thread.id, embed.title, embed.description.orEmpty())).queue()
             }
         }, { event.deny("Couldn’t load this suggestion.") })
     }
@@ -214,12 +216,13 @@ class SuggestionsModule : Module {
                 val title = event.text("title")
                 val text = event.text("text") ?: return@withSuggestion "Enter a suggestion."
                 val images = event.images(channel.guild.maxFileSize) ?: return@withSuggestion IMAGE_ERROR
-                val update = parent.editMessageEmbeds(embed.editedSuggestion(category, title, text))
+                val edited = EmbedBuilder(embed).setTitle(title).setDescription(text).build()
+                val update = parent.editMessageEmbeds(edited)
                 if (images.isNotEmpty()) {
                     update.setFiles(images)
                 }
                 update.complete()
-                if (title != embed.suggestionTitle()) {
+                if (title != embed.title) {
                     try {
                         thread.manager.setName(category.threadName(title, event.user.effectiveName)).complete()
                     } catch (error: Exception) {

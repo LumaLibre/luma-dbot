@@ -69,11 +69,7 @@ internal class SuggestionStore(private val file: Path) {
         if (parent.channel.id != SUGGESTIONS_CHANNEL_ID || parent.author.idLong != parent.jda.selfUser.idLong) {
             return null
         }
-        records[parent.id]?.let { return it }
-        val embed = parent.embeds.firstOrNull() ?: return null
-        val author = embed.suggestionAuthor() ?: return null
-        val category = embed.category() ?: return null
-        return remember(parent.id, SuggestionRecord(author, category))
+        return records[parent.id]
     }
 
     @Synchronized
@@ -121,19 +117,7 @@ internal class SuggestionStore(private val file: Path) {
         }
         Thread.startVirtualThread {
             try {
-                checkMessages { id ->
-                    val post = channel.retrieveMessageById(id).complete()
-                    val embed = post.embeds.firstOrNull()
-                    if (embed?.isReviewed() == true) {
-                        update(id) { it.copy(reviewed = true) }
-                    }
-                    if (embed?.footer?.text == CLOSED) {
-                        post.moveReopenToControls()
-                    } else {
-                        post.removeThreadButton()
-                    }
-                    post.moveReviewToAuthor()
-                }
+                checkMessages { id -> channel.retrieveMessageById(id).complete() }
             } catch (error: Exception) {
                 FrameWorkLogger.error("Could not finish checking for deleted suggestions", error)
             } finally {

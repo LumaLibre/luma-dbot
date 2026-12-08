@@ -8,6 +8,7 @@ import net.dv8tion.jda.api.components.attachmentupload.AttachmentUpload
 import net.dv8tion.jda.api.components.buttons.Button
 import net.dv8tion.jda.api.components.label.Label
 import net.dv8tion.jda.api.components.selections.StringSelectMenu
+import net.dv8tion.jda.api.components.textdisplay.TextDisplay
 import net.dv8tion.jda.api.components.textinput.TextInput
 import net.dv8tion.jda.api.components.textinput.TextInputStyle
 import net.dv8tion.jda.api.entities.User
@@ -57,7 +58,13 @@ internal object SuggestionForms {
         val categories = StringSelectMenu.create("category").setRequired(true)
         SuggestionCategory.entries.forEach { categories.addOption(it.label, it.name) }
         return Modal.create(CREATE, "Suggest something for LumaMC")
-            .addComponents(Label.of("Category", categories.build()), title(), text(), images("Images"))
+            .addComponents(
+                TextDisplay.of("Include as much detail as possible in your suggestion. Suggestions that lack depth or do not elaborate on the suggested feature will be closed. Custom item/event suggestions will not be reviewed."),
+                Label.of("Category", categories.build()),
+                title(),
+                text(),
+                images("Images")
+            )
             .build()
     }
 
