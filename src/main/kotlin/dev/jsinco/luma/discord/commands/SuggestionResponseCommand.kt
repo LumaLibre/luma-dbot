@@ -3,82 +3,29 @@ package dev.jsinco.luma.discord.commands
 import dev.jsinco.discord.framework.commands.CommandModule
 import dev.jsinco.discord.framework.commands.DiscordCommand
 import dev.jsinco.luma.discord.Util
-import net.dv8tion.jda.api.EmbedBuilder
+import dev.jsinco.luma.discord.suggestions.respond
+import dev.jsinco.luma.discord.suggestions.withSuggestion
 import net.dv8tion.jda.api.Permission
-import net.dv8tion.jda.api.entities.Member
-import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent
 import net.dv8tion.jda.api.interactions.commands.OptionType
 import net.dv8tion.jda.api.interactions.commands.build.OptionData
 
-@DiscordCommand(name = "response",
-    description = "Respond to a suggestion and notify thread members",
-    permission = Permission.ADMINISTRATOR)
+@DiscordCommand(
+    name = "response",
+    description = "Review a suggestion and notify its author",
+    permission = Permission.ADMINISTRATOR
+)
 class SuggestionResponseCommand : CommandModule {
-
     override fun execute(event: SlashCommandInteractionEvent) {
-        val responseType: ResponseType = Util.getEnumByName(
-            ResponseType::class.java,
-            Util.getOption(event.getOption("type"), OptionType.STRING, null)
-        ) ?: ResponseType.UNDECIDED
-
-        event.deferReply().queue()
-
-        val sender = event.member ?: return
-        val channel = event.channel.asThreadChannel()
-
-        val parentMessage = channel.retrieveParentMessage().complete()
-        val newEmbeds = setParentEmbedColor(parentMessage.embeds, responseType)
-        parentMessage.editMessageEmbeds(newEmbeds).queue()
-
-        val threadMembers = channel.retrieveThreadMembers()
-            .complete()
-            .filter { member -> !member.user.isBot && member.id != event.jda.selfUser.id && member.id != sender.id }
-
-        val responseEmbed = createResponseMessage(
-            members = threadMembers.mapNotNull { it.member },
-            responseType = responseType
-        )
-
-        event.hook.sendMessageEmbeds(responseEmbed).queue()
+        val type = Util.getEnumByName(ResponseType::class.java, event.getOption("type")?.asString)
+            ?: ResponseType.UNDECIDED
+        event.withSuggestion { thread, parent -> respond(thread, parent, type) }
     }
 
-    override fun getOptions(): List<OptionData> {
-        return listOf(
-            OptionData(
-                OptionType.STRING,
-                "type",
-                "The type of response to send.",
-                true
-            ).addChoices(
-                Util.buildChoicesFromEnum(ResponseType::class.java)
-            )
-        )
-    }
-
-    fun setParentEmbedColor(embeds: List<MessageEmbed>, responseType: ResponseType): List<MessageEmbed> {
-        val newEmbeds = mutableListOf<MessageEmbed>()
-        for (embed in embeds) {
-            val embedBuilder = EmbedBuilder(embed)
-                .setColor(Util.hexToIntColor(responseType.hex))
-            newEmbeds.add(embedBuilder.build())
-        }
-        return newEmbeds
-    }
-
-    fun createResponseMessage(members: List<Member>, responseType: ResponseType): MessageEmbed {
-        val embedBuilder = EmbedBuilder()
-        embedBuilder.setTitle("Suggestion Response: ${Util.formatEnumName(responseType.name)}")
-        embedBuilder.setDescription(responseType.definition)
-
-        if (members.isNotEmpty()) {
-            embedBuilder.addField("Thread Watchers", members.joinToString(", ") { "<@${it.id}>" }, false)
-        }
-
-        embedBuilder.setColor(Util.hexToIntColor(responseType.hex))
-        return embedBuilder.build()
-    }
-
+    override fun getOptions() = listOf(
+        OptionData(OptionType.STRING, "type", "The type of response to send.", true)
+            .addChoices(Util.buildChoicesFromEnum(ResponseType::class.java))
+    )
 
     enum class ResponseType(val hex: String, val definition: String) {
         ACCEPTED(
@@ -86,7 +33,7 @@ class SuggestionResponseCommand : CommandModule {
             definition = "This suggestion has been accepted and has been or will be implemented in the near future. **Thank you for your suggestion!**"
         ),
         DENIED(
-            hex ="#F86461",
+            hex = "#F86461",
             definition = """
                 This suggestion has been denied. There are various reasons why your suggestion may have been denied:
                 

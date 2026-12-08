@@ -2,6 +2,7 @@ package dev.jsinco.luma.discord.modules
 
 import dev.jsinco.discord.framework.commands.DiscordCommand
 import dev.jsinco.discord.framework.util.Module
+import dev.jsinco.luma.discord.isHumanMessage
 import net.dv8tion.jda.api.EmbedBuilder
 import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.MessageEmbed
@@ -32,6 +33,9 @@ class BanAppealModule : Module {
 
     @SubscribeEvent
     fun onMessageReceived(event: MessageReceivedEvent) {
+        if (!event.message.isHumanMessage()) {
+            return
+        }
         val channel = event.channel as? TextChannel ?: return
         if (event.message.contentRaw.contains("!appeal") && channel.name.startsWith("ticket-")) {
             val embed = banAppealEmbed()

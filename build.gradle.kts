@@ -1,6 +1,6 @@
 plugins {
     id("java")
-    kotlin("jvm") version "2.0.21"
+    kotlin("jvm") version "2.3.21"
     id("com.gradleup.shadow") version "8.3.5"
 }
 
@@ -14,14 +14,12 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.jsinco.discord:jda-framework:1.8")
+    implementation("dev.jsinco.discord:jda-framework:1.9")
     // JDA
-    implementation("net.dv8tion:JDA:5.0.0-beta.24") {
-        exclude("org.slf4j", "slf4j-api")
-    }
+    implementation("net.dv8tion:JDA:6.7.0")
     // Logger
     implementation("org.apache.logging.log4j:log4j-core:2.24.1")
-    implementation("org.apache.logging.log4j:log4j-slf4j-impl:2.24.1")
+    implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.24.1")
     implementation("org.apache.logging.log4j:log4j-api:2.24.1")
 
     // Going to provide my own guava/gson and okaeri configs for this example.

@@ -1,6 +1,6 @@
 package dev.jsinco.luma.discord.console
 
-import dev.jsinco.discord.framework.FrameWork
+import dev.jsinco.discord.framework.Framework
 import dev.jsinco.discord.framework.console.ConsoleCommand
 import dev.jsinco.discord.framework.logging.FrameWorkLogger
 import dev.jsinco.discord.framework.scheduling.ScheduleManager
@@ -17,7 +17,7 @@ class RestartConsoleCommand : ConsoleCommand {
             tickable.run()
         }
 
-        FrameWork.getJda().shutdownNow()
+        Framework.getJda().shutdownNow()
         exitProcess(1)
     }
 }

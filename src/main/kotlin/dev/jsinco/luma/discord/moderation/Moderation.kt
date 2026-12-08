@@ -1,8 +1,9 @@
 package dev.jsinco.luma.discord.moderation
 
-import dev.jsinco.discord.framework.FrameWork
+import dev.jsinco.discord.framework.Framework
 import dev.jsinco.discord.framework.logging.FrameWorkLogger
 import dev.jsinco.discord.framework.settings.AbstractOkaeriConfig
+import dev.jsinco.luma.discord.isHumanMessage
 import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.Member
@@ -56,7 +57,9 @@ object Moderation {
 
     fun ban(guild: Guild, moderator: Member, targetId: String, length: PunishmentLength, reason: String?): String {
         val member = findMember(guild, targetId)
-        if (member != null) checkHierarchy(guild, moderator, member, "ban")?.let { return it }
+        if (member != null) {
+            checkHierarchy(guild, moderator, member, "ban")?.let { return it }
+        }
 
         val user = member?.user
             ?: runCatching { guild.jda.retrieveUserById(targetId).complete() }.getOrNull()
@@ -78,7 +81,11 @@ object Moderation {
 
         updateStore {
             val key = key(guild.id, user.id)
-            if (length is PunishmentLength.Timed) tempBans[key] = expiryOf(length) else tempBans.remove(key)
+            if (length is PunishmentLength.Timed) {
+                tempBans[key] = expiryOf(length)
+            } else {
+                tempBans.remove(key)
+            }
         }
 
         return "🔨 Banned **${user.name}** ${length.describe()}.${reasonSuffix(reason)}"
@@ -92,14 +99,18 @@ object Moderation {
         val target = findMember(guild, targetId)
 
         if (target == null) {
-            if (!hadRecord) return "That user isn't in this server."
+            if (!hadRecord) {
+                return "That user isn't in this server."
+            }
             updateStore { mutes.remove(key) }
             return "🔊 That user isn't in this server, but their mute was cleared so it won't be re-applied if they rejoin."
         }
         checkHierarchy(guild, moderator, target, "unmute")?.let { return it }
 
         if (target.roles.none { it.id == role.id }) {
-            if (hadRecord) updateStore { mutes.remove(key) }
+            if (hadRecord) {
+                updateStore { mutes.remove(key) }
+            }
             return "**${target.user.name}** isn't muted."
         }
 
@@ -142,7 +153,9 @@ object Moderation {
         val reply = replier(event)
         val usage = "Usage: `$command <@user|id> <time> [reason]`. Time can be ${PunishmentLength.USAGE_HINT}."
 
-        if (parts.size < 3) return reply(usage)
+        if (parts.size < 3) {
+            return reply(usage)
+        }
         val targetId = parseUserId(parts[1]) ?: return reply("`${parts[1]}` isn't a user mention or ID. $usage")
         val length = PunishmentLength.parse(parts[2]) ?: return reply("`${parts[2]}` isn't a valid time. $usage")
         val reason = parts.getOrNull(3)?.takeIf { it.isNotBlank() }
@@ -160,7 +173,9 @@ object Moderation {
         val reply = replier(event)
         val usage = "Usage: `$command <@user|id> [reason]`."
 
-        if (parts.size < 2) return reply(usage)
+        if (parts.size < 2) {
+            return reply(usage)
+        }
         val targetId = parseUserId(parts[1]) ?: return reply("`${parts[1]}` isn't a user mention or ID. $usage")
         val reason = parts.getOrNull(2)?.takeIf { it.isNotBlank() }
 
@@ -168,11 +183,17 @@ object Moderation {
     }
 
     private fun matchPrefix(event: MessageReceivedEvent, command: String, permission: Permission, limit: Int): Pair<Member, List<String>>? {
-        if (event.author.isBot || !event.isFromGuild) return null
+        if (!event.isFromGuild || !event.message.isHumanMessage()) {
+            return null
+        }
         val parts = event.message.contentRaw.trim().split(WHITESPACE, limit = limit)
-        if (!parts[0].equals(command, ignoreCase = true)) return null
+        if (!parts[0].equals(command, ignoreCase = true)) {
+            return null
+        }
         val moderator = event.member ?: return null
-        if (!moderator.hasPermission(permission)) return null
+        if (!moderator.hasPermission(permission)) {
+            return null
+        }
         return moderator to parts
     }
 
@@ -186,7 +207,9 @@ object Moderation {
 
     fun onMemberJoin(member: Member) {
         val expiry = synchronized(store) { store.mutes[key(member.guild.id, member.id)] } ?: return
-        if (expiry != 0L && expiry <= System.currentTimeMillis()) return
+        if (expiry != 0L && expiry <= System.currentTimeMillis()) {
+            return
+        }
         val role = mutedRole(member.guild) ?: return
         member.guild.addRoleToMember(member, role).reason("Re-applying active mute").queue(null) {
             FrameWorkLogger.error("Failed to re-apply mute to ${member.id}", it)
@@ -194,7 +217,9 @@ object Moderation {
     }
 
     fun onRoleRemoved(member: Member, roles: List<Role>) {
-        if (roles.none { it.id == config.mutedRoleId }) return
+        if (roles.none { it.id == config.mutedRoleId }) {
+            return
+        }
         updateStore { mutes.remove(key(member.guild.id, member.id)) }
     }
 
@@ -203,7 +228,7 @@ object Moderation {
     }
 
     fun processExpired() {
-        val jda = FrameWork.getJda() ?: return
+        val jda = Framework.getJda() ?: return
         val now = System.currentTimeMillis()
 
         val (expiredMutes, expiredBans) = synchronized(store) {

@@ -1,10 +1,11 @@
 package dev.jsinco.luma.discord.commands
 
-import dev.jsinco.discord.framework.FrameWork
+import dev.jsinco.discord.framework.Framework
 import dev.jsinco.discord.framework.commands.CommandManager
 import dev.jsinco.discord.framework.commands.CommandModule
 import dev.jsinco.discord.framework.commands.DiscordCommand
 import dev.jsinco.discord.framework.util.Module
+import dev.jsinco.luma.discord.isHumanMessage
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.Member
 import net.dv8tion.jda.api.entities.channel.concrete.Category
@@ -45,8 +46,12 @@ class MoveTicketCommand : Module {
 
         private fun categoryKey(categoryName: String): String? {
             val name = categoryName.trim()
-            if (name.equals(TICKETS, ignoreCase = true)) return DEFAULT_KEY
-            if (!name.startsWith("$TICKETS:", ignoreCase = true)) return null
+            if (name.equals(TICKETS, ignoreCase = true)) {
+                return DEFAULT_KEY
+            }
+            if (!name.startsWith("$TICKETS:", ignoreCase = true)) {
+                return null
+            }
             return name.substring(TICKETS.length + 1).trim().lowercase().ifEmpty { null }
         }
 
@@ -108,10 +113,12 @@ class MoveTicketCommand : Module {
     }
 
     private fun registerAliases() {
-        val keys = FrameWork.getJda().guilds.flatMap { ticketCategories(it).keys }.distinct()
+        val keys = Framework.getJda().guilds.flatMap { ticketCategories(it).keys }.distinct()
         keys.forEach { key ->
             val alias = aliasName(key)
-            if (alias.isEmpty() || CommandManager.getCommand(alias) != null) return@forEach
+            if (alias.isEmpty() || CommandManager.getCommand(alias) != null) {
+                return@forEach
+            }
             CommandManager.registerCommand(CategoryAliasCommand(alias, key))
         }
     }
@@ -129,13 +136,21 @@ class MoveTicketCommand : Module {
 
     @SubscribeEvent
     fun onAutoComplete(event: CommandAutoCompleteInteractionEvent) {
-        if (event.name != "move" || event.focusedOption.name != "cat") return
+        if (event.name != "move" || event.focusedOption.name != "cat") {
+            return
+        }
         val guild = event.guild ?: return event.replyChoices(emptyList()).queue()
         val typed = event.focusedOption.value.trim().lowercase()
 
         val choices = ticketCategories(guild).entries
             .filter { (key, category) -> typed.isEmpty() || key.contains(typed) || category.name.lowercase().contains(typed) }
-            .sortedBy { (key, _) -> if (key.startsWith(typed)) 0 else 1 }
+            .sortedBy { (key, _) ->
+                if (key.startsWith(typed)) {
+                    0
+                } else {
+                    1
+                }
+            }
             .take(25)
             .map { (key, category) -> Command.Choice(category.name.take(100), key) }
         event.replyChoices(choices).queue()
@@ -143,11 +158,17 @@ class MoveTicketCommand : Module {
 
     @SubscribeEvent
     fun onMessageReceived(event: MessageReceivedEvent) {
-        if (event.author.isBot || !event.isFromGuild) return
+        if (!event.isFromGuild || !event.message.isHumanMessage()) {
+            return
+        }
         val parts = event.message.contentRaw.trim().split(WHITESPACE, limit = 2)
-        if (!parts[0].equals(PREFIX_COMMAND, ignoreCase = true)) return
+        if (!parts[0].equals(PREFIX_COMMAND, ignoreCase = true)) {
+            return
+        }
         val member = event.member ?: return
-        if (!canMove(member)) return
+        if (!canMove(member)) {
+            return
+        }
 
         val reply = { text: String -> event.message.reply(text).mentionRepliedUser(false).queue() }
         val channel = event.channel as? TextChannel ?: return reply("This command can only be used in a ticket channel.")

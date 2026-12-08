@@ -33,7 +33,11 @@ class PresenceCommand : CommandModule {
         val presence: Presence = event.jda.presence
         presence.setStatus(status)
         presence.activity =
-            if (activityType == null) null else Activity.of(activityType, activity ?: "")
+            if (activityType == null) {
+                null
+            } else {
+                Activity.of(activityType, activity ?: "")
+            }
 
         val settings = Settings.getInstance()
         settings.defaultStatus = status

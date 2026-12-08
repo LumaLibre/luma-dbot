@@ -1,8 +1,14 @@
 package dev.jsinco.luma.discord
 
+import net.dv8tion.jda.api.entities.Message
+import net.dv8tion.jda.api.entities.MessageType
 import net.dv8tion.jda.api.interactions.commands.Command
 import net.dv8tion.jda.api.interactions.commands.OptionMapping
 import net.dv8tion.jda.api.interactions.commands.OptionType
+
+internal fun Message.isHumanMessage(): Boolean =
+    (type == MessageType.DEFAULT || type == MessageType.INLINE_REPLY) &&
+        !author.isBot && !author.isSystem && !isWebhookMessage && applicationIdLong == 0L && interactionMetadata == null
 
 object Util {
 
@@ -25,7 +31,9 @@ object Util {
     }
 
     fun <E : Enum<E>> getEnumByName(enumClass: Class<E>, name: String?): E? {
-        if (name == null) return null
+        if (name == null) {
+            return null
+        }
         return try {
             java.lang.Enum.valueOf(enumClass, name.uppercase())
         } catch (e: IllegalArgumentException) {
@@ -57,7 +65,9 @@ object Util {
     }
 
     fun <T> getOption(optionMapping: OptionMapping?, optionType: OptionType?, defaultValue: T): T? {
-        if (optionMapping == null) return defaultValue
+        if (optionMapping == null) {
+            return defaultValue
+        }
 
         return when (optionType) {
             OptionType.UNKNOWN, OptionType.SUB_COMMAND, OptionType.SUB_COMMAND_GROUP -> defaultValue

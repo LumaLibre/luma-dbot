@@ -22,8 +22,12 @@ sealed interface PunishmentLength {
 
         fun parse(input: String): PunishmentLength? {
             val s = input.lowercase()
-            if (s in PERMANENT_WORDS) return Permanent
-            if (!FULL.matches(s)) return null
+            if (s in PERMANENT_WORDS) {
+                return Permanent
+            }
+            if (!FULL.matches(s)) {
+                return null
+            }
 
             return try {
                 var total = Duration.ZERO
@@ -42,7 +46,11 @@ sealed interface PunishmentLength {
                         }
                     )
                 }
-                if (total.isZero) null else Timed(total)
+                if (total.isZero) {
+                    null
+                } else {
+                    Timed(total)
+                }
             } catch (e: ArithmeticException) {
                 null
             } catch (e: NumberFormatException) {
