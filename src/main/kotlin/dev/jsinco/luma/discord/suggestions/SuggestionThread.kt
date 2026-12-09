@@ -8,6 +8,8 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent
 import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel
+import net.dv8tion.jda.api.exceptions.ErrorResponseException
+import net.dv8tion.jda.api.requests.ErrorResponse
 import net.dv8tion.jda.api.interactions.InteractionHook
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder
@@ -30,6 +32,30 @@ internal fun MessageEmbed.reviewedSuggestion(type: ResponseType): MessageEmbed =
 
 internal fun SuggestionCategory.threadName(title: String?, author: String) =
     title ?: "${label.substringBefore(" (")} • $author"
+
+internal fun ThreadChannel.postSuggestionImages(
+    category: SuggestionCategory,
+    images: List<Message.Attachment>,
+    imagesId: String? = null
+): Message {
+    val files = images.mapIndexed { index, image ->
+        image.proxy.downloadAsFileUpload("suggestion-${index + 1}.${image.fileExtension?.lowercase()}")
+    }
+    val embeds = SuggestionForms.imageEmbeds(category, files)
+    if (imagesId != null) {
+        try {
+            return editMessageEmbedsById(imagesId, embeds).setAttachments(files).complete()
+        } catch (error: ErrorResponseException) {
+            if (error.errorResponse != ErrorResponse.UNKNOWN_MESSAGE) {
+                throw error
+            }
+            return postSuggestionImages(category, images)
+        }
+    }
+    val message = sendMessageEmbeds(embeds).addFiles(files).complete()
+    suggestionStore.update(id) { it.copy(imagesId = message.id) }
+    return message
+}
 
 internal fun IReplyCallback.performSuggestionAction(
     publicConfirmation: Boolean = false,

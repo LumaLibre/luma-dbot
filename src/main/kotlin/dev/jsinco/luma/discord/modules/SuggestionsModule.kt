@@ -169,8 +169,8 @@ class SuggestionsModule : Module {
                 val title = event.text("title")
                 val text = event.text("text") ?: return@performSuggestionAction "Enter a suggestion."
                 val images = event.images(channel.guild.maxFileSize) ?: return@performSuggestionAction IMAGE_ERROR
-                val post = channel.sendMessageEmbeds(SuggestionForms.post(event.user, category, title, text))
-                    .addFiles(images).complete()
+                val embed = SuggestionForms.post(event.user, category, title, text)
+                val post = channel.sendMessageEmbeds(embed).complete()
                 try {
                     if (suggestionStore.remember(post.id, SuggestionRecord(event.user.id, category)) == null) {
                         return@performSuggestionAction "This suggestion was deleted."
@@ -187,6 +187,16 @@ class SuggestionsModule : Module {
                     return@performSuggestionAction "Your [suggestion](${post.jumpUrl}) was posted, but I couldn’t create its thread. Please notify staff."
                 }
                 val link = "[Open thread](${thread.jumpUrl})"
+                var imageError: String? = null
+                if (images.isNotEmpty()) {
+                    try {
+                        val message = thread.postSuggestionImages(category, images)
+                        post.editMessageEmbeds(SuggestionForms.withThreadImages(embed, images.size, message.jumpUrl)).complete()
+                    } catch (error: Exception) {
+                        error.printStackTrace()
+                        imageError = "Your suggestion was posted, but I couldn’t finish attaching the images. Use Edit to retry. $link"
+                    }
+                }
                 try {
                     val controls = thread.sendMessageEmbeds(SuggestionForms.controls(category, event.user))
                         .setComponents(SuggestionForms.buttons(category)).complete()
@@ -199,6 +209,9 @@ class SuggestionsModule : Module {
                 post.addReaction(Emoji.fromUnicode("❌")).queue()
                 try {
                     thread.addThreadMember(event.user).complete()
+                    if (imageError != null) {
+                        return@performSuggestionAction imageError
+                    }
                     hook.editOriginal("Your suggestion has been posted! $link").queue()
                     null
                 } catch (error: Exception) {
@@ -217,11 +230,13 @@ class SuggestionsModule : Module {
                 val text = event.text("text") ?: return@withSuggestion "Enter a suggestion."
                 val images = event.images(channel.guild.maxFileSize) ?: return@withSuggestion IMAGE_ERROR
                 val edited = EmbedBuilder(embed).setTitle(title).setDescription(text).build()
-                val update = parent.editMessageEmbeds(edited)
-                if (images.isNotEmpty()) {
-                    update.setFiles(images)
+                if (images.isEmpty()) {
+                    parent.editMessageEmbeds(edited).complete()
+                } else {
+                    val message = thread.postSuggestionImages(category, images, record.imagesId)
+                    val linked = SuggestionForms.withThreadImages(edited, images.size, message.jumpUrl)
+                    parent.editMessageEmbeds(linked).setAttachments(emptyList()).complete()
                 }
-                update.complete()
                 if (title != embed.title) {
                     try {
                         thread.manager.setName(category.threadName(title, event.user.effectiveName)).complete()
@@ -250,12 +265,11 @@ class SuggestionsModule : Module {
     private fun ModalInteractionEvent.text(id: String) = getValue(id)?.asOptionalString?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun ModalInteractionEvent.images(maxSize: Long) = getValue("images")?.asAttachmentList.orEmpty()
-        .takeIf { files -> files.all { it.isImage && !it.isVideo && it.size <= maxSize } }
-        ?.map { it.proxy.downloadAsFileUpload(it.fileName) }
+        .takeIf { files -> files.size <= SuggestionForms.MAX_IMAGES && files.all { it.isImage && !it.isVideo && it.size <= maxSize } }
 
     companion object {
         internal val suggestionCommand = Regex("""!suggest(?:ion)?(?![\p{L}\p{N}_])""", RegexOption.IGNORE_CASE)
-        private const val IMAGE_ERROR = "Upload only images within the server’s file size limit."
+        private const val IMAGE_ERROR = "Upload up to ${SuggestionForms.MAX_IMAGES} images within the server’s file size limit."
         private val reviewerRoles = setOf("1188319828889587772", "1462161347868495895")
         private fun canReview(member: Member?, category: SuggestionCategory?) =
             canReview(member?.roles.orEmpty().map { it.id }, category)

@@ -11,9 +11,11 @@ import net.dv8tion.jda.api.components.selections.StringSelectMenu
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay
 import net.dv8tion.jda.api.components.textinput.TextInput
 import net.dv8tion.jda.api.components.textinput.TextInputStyle
+import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.User
 import net.dv8tion.jda.api.interactions.FileType
 import net.dv8tion.jda.api.modals.Modal
+import net.dv8tion.jda.api.utils.FileUpload
 
 internal enum class SuggestionCategory(val label: String, val color: Int) {
     //EVENT("Event (unreviewable)", 0xBD86FF),
@@ -24,6 +26,7 @@ internal enum class SuggestionCategory(val label: String, val color: Int) {
 }
 
 internal object SuggestionForms {
+    const val MAX_IMAGES = 10
     const val CREATE = "suggestion:create"
     const val START = "suggestion:start:"
     const val EDIT = "suggestion:edit"
@@ -52,7 +55,7 @@ internal object SuggestionForms {
     }
 
     private fun images(label: String) = Label.of(label, AttachmentUpload.create("images")
-        .setRequired(false).setRequiredRange(0, 10).setFileTypes(listOf(FileType.IMAGE)).build())
+        .setRequired(false).setRequiredRange(0, MAX_IMAGES).setFileTypes(listOf(FileType.IMAGE)).build())
 
     fun create(): Modal {
         val categories = StringSelectMenu.create("category").setRequired(true)
@@ -70,7 +73,7 @@ internal object SuggestionForms {
 
     fun edit(threadId: String, currentTitle: String?, current: String): Modal =
         Modal.create("$EDIT:$threadId", "Edit suggestion")
-            .addComponents(title(currentTitle), text(current), images("Optionally replace images"))
+            .addComponents(title(currentTitle), text(current), images("Replace images"))
             .build()
 
     fun review(threadId: String): Modal {
@@ -81,6 +84,21 @@ internal object SuggestionForms {
         return Modal.create("$REVIEW:$threadId", "Review suggestion")
             .addComponents(Label.of("Decision", outcomes.build()), Label.of("Review notes", note.build()))
             .build()
+    }
+
+    fun imageEmbeds(category: SuggestionCategory, images: List<FileUpload>) = images.map { image ->
+        EmbedBuilder().setColor(category.color).setImage("attachment://${image.name}").build()
+    }
+
+    fun withThreadImages(embed: MessageEmbed, count: Int, url: String): MessageEmbed {
+        val label = if (count == 1) {
+            "View image"
+        } else {
+            "View **$count** images"
+        }
+        val builder = EmbedBuilder(embed).setImage(null)
+        builder.fields.removeIf { it.name == "Attachments" }
+        return builder.addField("Attachments", "[$label]($url)", false).build()
     }
 
     fun post(user: User, category: SuggestionCategory, title: String?, text: String) = EmbedBuilder()

@@ -20,7 +20,8 @@ internal data class SuggestionRecord(
     val authorId: String,
     val category: SuggestionCategory,
     val reviewed: Boolean = false,
-    val controlsId: String? = null
+    val controlsId: String? = null,
+    val imagesId: String? = null
 )
 
 internal val suggestionStore by lazy { SuggestionStore(Framework.getDataFolderPath().resolve("suggestions.json")) }
